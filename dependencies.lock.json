@@ -6,7 +6,7 @@
     "grpc": "v1.85.0",
     "jose": "v4.1.9",
     "net": "v0.63.0",
-    "otel": "v1.47.0"
+    "otel": "v1.48.0"
   },
   "bases": {
     "go": "docker.io/library/golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34",
