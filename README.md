@@ -32,8 +32,9 @@ In GitHub:
    and can also be run manually in Actions. Add the repository secret
    `UPDATE_PR_TOKEN`: a fine-grained personal access token for this repository only,
    with Contents and Pull requests read and write. The monitor opens its update PR with
-   this token so the PR's checks start without approval. Watch the repository's issues
-   and pull requests for its reports and proposed updates.
+   this token so the PR's checks start without approval. Enable "Allow auto-merge":
+   the PR squash-merges itself once the required checks pass, and the monitor rescans
+   after each release from `main`. Watch the repository's issues for its reports.
 3. Ensure native `ubuntu-24.04-arm` runners are available for your repository/plan.
    Assign equivalent runners if necessary.
 4. Signing and the Cosign SBOM attestation always run. GitHub-native artifact
