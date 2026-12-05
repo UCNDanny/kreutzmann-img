@@ -31,7 +31,7 @@ ARG BCPKIX_FIPS_SHA256
 ARG BCUTIL_FIPS_URL
 ARG BCUTIL_FIPS_SHA256
 RUN microdnf install -y --setopt=install_weak_deps=0 java-21-openjdk-devel tar gzip && microdnf clean all
-RUN fetch() { curl -fsSL --proto '=https' --tlsv1.2 -o "$3" "$1" && echo "$2  $3" | sha256sum -c -; } \
+RUN fetch() { curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-max-time 300 -o "$3" "$1" && echo "$2  $3" | sha256sum -c -; } \
     && fetch "${SOURCE_URL}" "${SOURCE_SHA256}" /tmp/keycloak.tar.gz \
     && mkdir -p /opt/keycloak && tar -xzf /tmp/keycloak.tar.gz --strip-components=1 -C /opt/keycloak \
     && mkdir -p /opt/keycloak/providers \
