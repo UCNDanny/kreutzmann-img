@@ -32,8 +32,9 @@ In GitHub:
    and can also be run manually in Actions. Add the repository secret
    `UPDATE_PR_TOKEN`: a fine-grained personal access token for this repository only,
    with Contents and Pull requests read and write. The monitor opens its update PR with
-   this token so the PR's checks start without approval. Watch the repository's issues
-   and pull requests for its reports and proposed updates.
+   this token so the PR's checks start without approval. Enable "Allow auto-merge":
+   the PR squash-merges itself once the required checks pass, and the monitor rescans
+   after each release from `main`. Watch the repository's issues for its reports.
 3. Ensure native `ubuntu-24.04-arm` runners are available for your repository/plan.
    Assign equivalent runners if necessary.
 4. Signing and the Cosign SBOM attestation always run. GitHub-native artifact
@@ -45,13 +46,13 @@ The monitor checks upstream releases and base-image digests and scans the publis
 on, it opens a single `monitor` issue, comments whenever the report changes, and closes
 the issue once everything is addressed. It also opens or refreshes one
 `automation/dependency-updates` PR with verified upstream inputs; the six
-build/smoke/scan checks run on that PR. Review those checks before merging; an
-opened PR is a candidate, not proof that its images passed. No PR is automatically approved or merged. Major/minor upgrades, FIPS changes and
-Java security overrides still require review. The update also locks the newest Debian
+build/smoke/scan checks run on that PR, and it squash-merges itself once they all pass.
+FIPS module changes remain manual. The update also locks the newest Debian
 release of every package the Java base image ships outdated, resolved through apt's
 signed indexes and fetched from snapshot.debian.org, and drops those entries once the
-base catches up. CVEs that need a manual Java override remain in the monitor issue;
-the bot does not invent dependency replacements.
+base catches up. It builds Keycloak from the updated lock, scans it, and pins the nearest
+fixed Maven Central release of every flagged library in `lib/lib/main`; a Keycloak
+upgrade clears those pins and the same scan re-adds any still needed.
 
 For the first release, push these files to `main`,
 then open **Actions → Build, validate, and release** and wait for all jobs to finish.
@@ -197,10 +198,8 @@ The gateway and OpenBao apply explicitly pinned `golang.org/x/crypto`, `golang.o
 from `go_security_updates` in the lock, verified through Go's checksum database. OpenBao also
 takes the `go-jose/v4` pin, which its JWT sign-in uses, and the OpenTelemetry `otel` pin.
 These pins require review when upstream dependencies change. Keycloak can also apply checksum-pinned library replacements before augmentation, recorded in
-`keycloak_security_updates` in the lock. The current 26.8.2 build carries Guava,
-MariaDB JDBC and OpenTelemetry replacements. Review and remove those overrides when
-a new Keycloak release bundles the fixes; the build fails if an expected upstream
-library has changed. Keycloak's distroless runtime leaves build tooling outside the final image. Upstream vulnerabilities with an available fix must be taken before a release can publish.
+`keycloak_security_updates` in the lock. The nightly update maintains them; the build
+fails if an expected upstream library has changed. Keycloak's distroless runtime leaves build tooling outside the final image. Upstream vulnerabilities with an available fix must be taken before a release can publish.
 Native build jobs have read-only repository permissions. Publication jobs download
 the tested artifacts and never execute application images or untrusted PR code.
 

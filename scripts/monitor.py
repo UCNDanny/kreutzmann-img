@@ -45,13 +45,13 @@ def main(scans):
     sections = []
     if rows := updates():
         sections.append('## Upstream updates\n\n' + table(('Input', 'Locked', 'Available'), rows)
-                        + '\n\nRun `python3 scripts/dependencies.py --update`, review the diff, and open a PR.')
+                        + '\n\nThe dependency update PR applies these and merges itself once its checks pass.')
     rows = sorted({row for scan in scans for row in findings(*scan.split('=', 1))})
     if rows:
         sections.append('## Fixable vulnerabilities in published `:latest` images\n\n'
                         + table(('Image', 'Vulnerability', 'Severity', 'Package', 'Installed', 'Fixed'), rows)
-                        + '\n\nDebian fixes and base refreshes arrive in the dependency update PR. '
-                        'Pin other fixes in `keycloak_security_updates` in `dependencies.lock.json`, then release.')
+                        + '\n\nDebian fixes, Keycloak library fixes and base refreshes arrive in the dependency '
+                        'update PR, which merges itself once its checks pass.')
     if sections:
         print('\n\n'.join(sections))
 

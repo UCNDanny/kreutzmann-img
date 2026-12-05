@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh reviewed build inputs. Network access is only needed for --update."""
+"""Refresh reviewed build inputs. Network access is only needed for --update and --pin-keycloak."""
 import argparse
 import hashlib
 import io
@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tarfile
 import urllib.parse
 import urllib.request
@@ -213,9 +214,47 @@ def resolve():
     return lock
 
 def update():
+    current = json.loads(LOCK.read_text())['keycloak']['version']
     lock = resolve()
+    if lock['keycloak']['version'] != current:
+        # A new release bundles other libraries; --pin-keycloak re-adds what its scan still flags.
+        lock['keycloak_security_updates'] = []
     LOCK.write_text(json.dumps(lock, indent=2) + '\n')
     sync_base_defaults(lock)
+
+KEYCLOAK_LIBRARIES = 'opt/keycloak/lib/lib/main/'
+
+def release(version):
+    return tuple(int(part) for part in re.match(r'\d+(?:\.\d+)*', version).group(0).split('.'))
+
+def nearest_fix(installed, fixed):
+    # Trivy lists the first fixed release of each affected line; take the nearest above the installed one.
+    candidates = [v.strip() for v in fixed.split(',') if release(v.strip()) > release(installed)]
+    return min(candidates, key=release, default=None)
+
+def pin_keycloak(lock, report):
+    """Pin the nearest fixed release of every Keycloak library the Trivy JSON report flags."""
+    pins = {pin.get('replacement_file', pin['file']): pin for pin in lock['keycloak_security_updates']}
+    wanted = {}
+    for result in json.loads(Path(report).read_text()).get('Results', []):
+        for vuln in result.get('Vulnerabilities') or []:
+            jar = vuln.get('PkgPath', '').removeprefix(KEYCLOAK_LIBRARIES)
+            if not vuln.get('FixedVersion') or jar == vuln.get('PkgPath') or '/' in jar or not jar.endswith('.jar'):
+                continue
+            version = nearest_fix(vuln['InstalledVersion'], vuln['FixedVersion'])
+            if version is None:
+                print(f'No fixed release above {vuln["InstalledVersion"]} for {jar}', file=sys.stderr)
+                continue
+            if jar not in wanted or release(version) > release(wanted[jar][1]):
+                wanted[jar] = (vuln['PkgName'], version)
+    for jar, (package, version) in wanted.items():
+        group, artifact = package.split(':')
+        url = (f'https://repo.maven.apache.org/maven2/{group.replace(".", "/")}/{artifact}/{version}/'
+               f'{artifact}-{version}.jar')
+        pins[jar] = {'file': pins[jar]['file'] if jar in pins else jar,
+                     'replacement_file': f'{group}.{artifact}-{version}.jar',
+                     'url': url, 'sha256': hashlib.sha256(fetch(url)).hexdigest()}
+    lock['keycloak_security_updates'] = list(pins.values())
 
 def build_args(image):
     d = json.loads(LOCK.read_text())
@@ -250,9 +289,14 @@ if __name__ == '__main__':
     parser.add_argument('--build', choices=IMAGES)
     parser.add_argument('--tag')
     parser.add_argument('--platform', default='linux/arm64' if os.uname().machine == 'arm64' else 'linux/amd64')
+    parser.add_argument('--pin-keycloak', metavar='TRIVY_JSON')
     args = parser.parse_args()
     if args.update:
         update()
+    if args.pin_keycloak:
+        lock = json.loads(LOCK.read_text())
+        pin_keycloak(lock, args.pin_keycloak)
+        LOCK.write_text(json.dumps(lock, indent=2) + '\n')
     if args.build:
         command = ['docker', 'buildx', 'build', '--load', '--platform', args.platform,
                    '-f', str(ROOT / ('Dockerfile.' + args.build)), '-t', args.tag or ('kreutzmann-img/' + args.build + ':local')]

@@ -1,7 +1,9 @@
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
 import re
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -56,6 +58,27 @@ class RepositoryTests(unittest.TestCase):
             if replacement := update.get('replacement_file'):
                 self.assertTrue(replacement.endswith('.jar'))
                 self.assertNotEqual(replacement, update['file'])
+    def test_keycloak_pins_take_the_nearest_fix_and_keep_the_upstream_file(self):
+        self.assertEqual(module.nearest_fix('33.6.0-jre', '32.0.0-jre, 33.7.2-jre, 34.0.0-jre'), '33.7.2-jre')
+        self.assertIsNone(module.nearest_fix('2.0.0', '1.9.9'))
+        lock = {'keycloak_security_updates': [{'file': 'g.a-1.0.0.jar', 'replacement_file': 'g.a-1.1.0.jar',
+                                               'url': 'old', 'sha256': 'old'}]}
+        vulns = [{'PkgPath': module.KEYCLOAK_LIBRARIES + 'g.a-1.1.0.jar', 'PkgName': 'g:a',
+                  'InstalledVersion': '1.1.0', 'FixedVersion': '1.1.5, 1.2.0'},
+                 {'PkgPath': module.KEYCLOAK_LIBRARIES + 'g.a-1.1.0.jar', 'PkgName': 'g:a',
+                  'InstalledVersion': '1.1.0', 'FixedVersion': '1.1.3'},
+                 {'PkgPath': 'opt/keycloak/providers/bc-fips.jar', 'PkgName': 'b:fips',
+                  'InstalledVersion': '1.0', 'FixedVersion': '2.0'}]
+        with tempfile.NamedTemporaryFile('w', suffix='.json') as report, \
+             patch.object(module, 'fetch', return_value=b'jar') as fetch:
+            json.dump({'Results': [{'Vulnerabilities': vulns}]}, report)
+            report.flush()
+            module.pin_keycloak(lock, report.name)
+        fetch.assert_called_once_with('https://repo.maven.apache.org/maven2/g/a/1.1.5/a-1.1.5.jar')
+        self.assertEqual(lock['keycloak_security_updates'], [
+            {'file': 'g.a-1.0.0.jar', 'replacement_file': 'g.a-1.1.5.jar',
+             'url': 'https://repo.maven.apache.org/maven2/g/a/1.1.5/a-1.1.5.jar',
+             'sha256': hashlib.sha256(b'jar').hexdigest()}])
     def test_no_broad_health_bypass(self):
         compose = (ROOT / 'docker-compose.yml').read_text()
         self.assertNotIn('SKIP_AUTH_ROUTES', compose)
