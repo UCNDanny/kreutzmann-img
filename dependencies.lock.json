@@ -2,7 +2,7 @@
   "trivy_version": "0.77.0",
   "go_fips_module": "v1.0.0",
   "go_security_updates": {
-    "crypto": "v0.59.0",
+    "crypto": "v0.60.0",
     "grpc": "v1.85.0",
     "jose": "v4.1.9",
     "net": "v0.63.0",
