@@ -36,12 +36,10 @@ pinned v4 dependency does not remove v3 from the binary.
 - Daily at 03:00 America/Nuuk, the monitor scans all three published images on both platforms
   and reports upstream changes and fixable findings in one standing monitor issue.
 - The update job proposes verified upstream releases, base-image digests, all five
-  Go security pins and the scanner version in one PR. All six native
-  build/smoke/scan checks run on that PR. Review their outcome before merging.
-- Java and Debian replacement pins still require a human to select and review
-  them. A new upstream release that changes an overridden library fails the build
-  until the override is reviewed. Go FIPS module changes remain manual as well.
-- Neither PR approval, merging nor production deployment is automated.
+  Go security pins, Debian and Keycloak library replacement pins and the scanner
+  version in one PR. All six native build/smoke/scan checks run on that PR, and it
+  squash-merges itself once they pass; the release from `main` then publishes.
+- Go FIPS module changes remain manual.
 - Release jobs preserve the unfiltered JSON scan artifact even when the gate fails.
 
 The GO-2026-5932 OpenPGP exclusions remain limited to the two Go binary paths and

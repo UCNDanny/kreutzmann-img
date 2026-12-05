@@ -50,8 +50,8 @@ def main(scans):
     if rows:
         sections.append('## Fixable vulnerabilities in published `:latest` images\n\n'
                         + table(('Image', 'Vulnerability', 'Severity', 'Package', 'Installed', 'Fixed'), rows)
-                        + '\n\nDebian fixes and base refreshes arrive in the dependency update PR, which merges itself. '
-                        'Keycloak Java library fixes still need a manual pin in `keycloak_security_updates` in `dependencies.lock.json`.')
+                        + '\n\nDebian fixes, Keycloak library fixes and base refreshes arrive in the dependency '
+                        'update PR, which merges itself once its checks pass.')
     if sections:
         print('\n\n'.join(sections))
 

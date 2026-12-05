@@ -95,7 +95,7 @@ jobs:
     needs: report
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -108,6 +108,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/dependencies.py --update
+      - name: Read the updated scanner version
+        id: scanner
+        run: echo "version=v$(jq -r .trivy_version dependencies.lock.json)" >> "$GITHUB_OUTPUT"
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: ${{ steps.scanner.outputs.version }}
+      # Java library fixes come from scanning the Keycloak image the updated lock builds.
+      - name: Pin fixed Keycloak libraries
+        run: |
+          set -euo pipefail
+          python3 scripts/dependencies.py --build keycloak
+          trivy image --quiet --scanners vuln --ignore-unfixed --format json \
+            --output keycloak.json kreutzmann-img/keycloak:local
+          python3 scripts/dependencies.py --pin-keycloak keycloak.json
       - name: Validate generated build inputs
         run: python3 -m unittest discover -s tests -v
       # A PR opened with the workflow token waits for approval before its checks run; one opened
@@ -126,7 +140,7 @@ jobs:
           title: 'chore(deps): update image dependencies and security scanner'
           body: |
             Refresh upstream releases, verified archive hashes, Go security dependencies,
-            base-image digests and the Trivy scanner. The FIPS module remains manually pinned.
+            Keycloak library fixes, base-image digests and the Trivy scanner. The FIPS module remains manually pinned.
 
             The build workflow runs on this PR to build, smoke-test and scan
             all three images on AMD64 and ARM64. The PR squash-merges itself once every
