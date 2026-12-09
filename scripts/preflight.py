@@ -19,8 +19,9 @@ import dependencies
 
 ROOT = Path(__file__).resolve().parents[1]
 # Same settings as the gate in release.yml.
-GATE = ['trivy', 'image', '--quiet', '--scanners', 'vuln', '--ignore-unfixed',
+GATE = ['trivy', 'image', '--quiet', '--scanners', 'vuln,secret', '--ignore-unfixed',
         '--severity', 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL', '--exit-code', '1', '--format', 'table']
+REPORT = ['trivy', 'image', '--quiet', '--scanners', 'vuln', '--format', 'json']
 
 
 def run(command, env=None):
@@ -58,10 +59,13 @@ def main():
                     continue
                 if not run([sys.executable, 'scripts/smoke.py', image, tag]):
                     failures.append(f'{step}: smoke test')
-                ignore = ROOT / f'.trivyignore-{image}.yaml'
-                if not run(GATE + (['--ignorefile', str(ignore)] if ignore.exists() else []) + [tag],
-                           env=trivy_env):
+                vex = ['--vex', f'vex/{image}.openvex.json']
+                if not run(GATE + vex + [tag], env=trivy_env):
                     failures.append(f'{step}: vulnerability gate')
+                report = Path(docker_config) / 'vulnerabilities.json'
+                if not (run(REPORT + vex + ['--output', str(report), tag], env=trivy_env)
+                        and run([sys.executable, 'scripts/exploits.py', f'{image}={report}'])):
+                    failures.append(f'{step}: exploited vulnerability gate')
     print('\nPreflight ' + ('failed:\n- ' + '\n- '.join(failures) if failures else 'passed.'))
     return 1 if failures else 0
 

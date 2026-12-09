@@ -50,7 +50,11 @@ class RepositoryTests(unittest.TestCase):
     def test_actions_are_commit_pinned(self):
         for path in (ROOT / '.github/workflows').glob('*.yml'):
             for ref in re.findall(r'uses:\s*(\S+)', path.read_text()):
-                self.assertRegex(ref, r'^[\w-]+/[\w-]+@[a-f0-9]{40}$')
+                # The SLSA builder refuses commit refs; it verifies its own release tag.
+                if ref.startswith('slsa-framework/slsa-github-generator/'):
+                    self.assertRegex(ref, r'@v\d+\.\d+\.\d+$')
+                    continue
+                self.assertRegex(ref, r'^[\w-]+/[\w-]+(/[\w-]+)*@[a-f0-9]{40}$')
     def test_keycloak_security_update_replacements_are_jars(self):
         lock = json.loads((ROOT / 'dependencies.lock.json').read_text())
         for update in lock['keycloak_security_updates']:
@@ -79,6 +83,29 @@ class RepositoryTests(unittest.TestCase):
             {'file': 'g.a-1.0.0.jar', 'replacement_file': 'g.a-1.1.5.jar',
              'url': 'https://repo.maven.apache.org/maven2/g/a/1.1.5/a-1.1.5.jar',
              'sha256': hashlib.sha256(b'jar').hexdigest()}])
+    def test_every_image_has_a_reviewed_openvex_document(self):
+        for image in module.IMAGES:
+            vex = json.loads((ROOT / f'vex/{image}.openvex.json').read_text())
+            self.assertEqual(vex['@context'], 'https://openvex.dev/ns/v0.2.0')
+            for statement in vex['statements']:
+                self.assertIn(statement['status'], ('not_affected', 'affected', 'fixed', 'under_investigation'))
+                self.assertTrue(statement['products'])
+                if statement['status'] == 'not_affected':
+                    self.assertTrue(statement.get('justification') or statement.get('impact_statement'))
+    def test_exploit_gate_blocks_kev_and_high_epss_only(self):
+        spec = importlib.util.spec_from_file_location('exploits', ROOT / 'scripts/exploits.py')
+        exploits = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(exploits)
+        vulns = [{'VulnerabilityID': cve, 'PkgName': 'p'} for cve in ('CVE-1-1', 'CVE-1-2', 'CVE-1-3')]
+        def fetch(url):
+            if url == exploits.KEV:
+                return {'vulnerabilities': [{'cveID': 'CVE-1-1'}]}
+            return {'data': [{'cve': 'CVE-1-2', 'epss': '0.5'}, {'cve': 'CVE-1-3', 'epss': '0.01'}]}
+        with tempfile.NamedTemporaryFile('w', suffix='.json') as report, patch.object(exploits, 'fetch', fetch):
+            json.dump({'Results': [{'Vulnerabilities': vulns}]}, report)
+            report.flush()
+            rows = exploits.exploitable([f'img={report.name}'])
+        self.assertEqual([row[1] for row in rows], ['CVE-1-1', 'CVE-1-2'])
     def test_no_broad_health_bypass(self):
         compose = (ROOT / 'docker-compose.yml').read_text()
         self.assertNotIn('SKIP_AUTH_ROUTES', compose)

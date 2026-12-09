@@ -48,10 +48,21 @@ assert healthcheck == ['CMD', '/usr/bin/healthcheck'], f'unexpected HEALTHCHECK 
 container = docker('create', image)
 try:
     export = subprocess.Popen(['docker', 'export', container], stdout=subprocess.PIPE)
+    runtime_uid = int(expected_user.split(':')[0])
+    privileged, writable, owned = [], [], []
     with tarfile.open(fileobj=export.stdout, mode='r|') as layer:
-        privileged = [m.name for m in layer if m.isfile() and m.mode & 0o6000]
+        for m in layer:
+            if m.isfile() and m.mode & 0o6000:
+                privileged.append(m.name)
+            if not m.issym() and m.mode & 0o002 and not (m.isdir() and m.mode & 0o1000):
+                writable.append(m.name)
+            # The runtime user may own its data directories, never a file it could rewrite.
+            if not m.isdir() and m.uid == runtime_uid:
+                owned.append(m.name)
     assert export.wait() == 0, 'docker export failed'
     assert not privileged, f'setuid/setgid files: {privileged}'
+    assert not writable, f'world-writable paths: {writable}'
+    assert not owned, f'files owned by the runtime user: {owned}'
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(['docker', 'cp', f'{container}:/usr/share/ourimageshardened/healthcheck-build-info.txt',
                         directory], check=True)
@@ -59,7 +70,8 @@ try:
     assert f'GOFIPS140={lock["go_fips_module"]}' in health_info and 'CGO_ENABLED=0' in health_info, health_info
 finally:
     docker('rm', container)
-print('Health check configured and built with GOFIPS140; no setuid/setgid files.')
+print('Health check configured and built with GOFIPS140; no setuid/setgid, world-writable '
+      'or runtime-user-owned files.')
 
 # 2. Starts with a read-only root, no Linux capabilities, no privilege escalation,
 #    and only the small owned tmpfs it declares.

@@ -31,8 +31,12 @@ jobs:
         run: python3 scripts/dependencies.py --build '${{ matrix.image }}' --platform 'linux/${{ matrix.arch }}'
       - name: Smoke test the built image under runtime restrictions
         run: python3 scripts/smoke.py '${{ matrix.image }}'
-      - name: Record all vulnerability findings before filtering
+      # Findings covered by a reviewed VEX statement stay in the report as suppressed.
+      - name: Record every vulnerability finding, fixed or not
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_VEX: vex/${{ matrix.image }}.openvex.json
+          TRIVY_SHOW_SUPPRESSED: 'true'
         with:
           image-ref: kreutzmann-img/${{ matrix.image }}:local
           version: ${{ steps.scanner.outputs.version }}
@@ -40,17 +44,22 @@ jobs:
           format: json
           output: vulnerabilities.json
           exit-code: '0'
-      - name: Block publication on fixable vulnerabilities at any severity
+      - name: Block publication on fixable vulnerabilities at any severity and on embedded secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_VEX: vex/${{ matrix.image }}.openvex.json
         with:
           image-ref: kreutzmann-img/${{ matrix.image }}:local
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           version: ${{ steps.scanner.outputs.version }}
           ignore-unfixed: true
-          scanners: vuln
-          trivyignores: ${{ matrix.image != 'keycloak' && format('.trivyignore-{0}.yaml', matrix.image) || '' }}
+          scanners: vuln,secret
           exit-code: '1'
           format: table
+      - name: Block publication on known or likely exploited vulnerabilities, fixed or not
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: python3 scripts/exploits.py "${IMAGE}=vulnerabilities.json"
       - name: Preserve vulnerability report even when the gate fails
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -67,6 +76,14 @@ jobs:
           version: ${{ steps.scanner.outputs.version }}
           output: sbom.spdx.json
           exit-code: '0'
+      - name: Generate per-architecture CycloneDX SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: kreutzmann-img/${{ matrix.image }}:local
+          format: cyclonedx
+          version: ${{ steps.scanner.outputs.version }}
+          output: sbom.cdx.json
+          exit-code: '0'
       - name: Export the tested image
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: docker save 'kreutzmann-img/${{ matrix.image }}:local' -o image.tar
@@ -77,6 +94,8 @@ jobs:
           path: |
             image.tar
             sbom.spdx.json
+            sbom.cdx.json
+            vex/${{ matrix.image }}.openvex.json
           retention-days: 3
           compression-level: 0
   publish:
@@ -149,11 +168,16 @@ jobs:
       # Keyless Cosign SBOM attestation. Uses the same GitHub OIDC identity as
       # signing and works on a user-owned private repo, so every published image
       # carries an SBOM attestation regardless of plan.
-      - name: Attest the SBOM to the registry
+      - name: Attest the SBOMs and VEX document to the registry
         env:
           IMAGE_NAME: ${{ steps.image.outputs.name }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
-        run: cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          VEX: vex/${{ matrix.image }}.openvex.json
+        run: |
+          set -euo pipefail
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          cosign attest --yes --type openvex --predicate "${VEX}" "${IMAGE_NAME}@${IMAGE_DIGEST}"
       # GitHub-native artifact attestations add SLSA build provenance and a second
       # SBOM attestation. GitHub only issues these for a public repo or an
       # org/Enterprise plan, so they self-skip on a user-owned private repo.
@@ -181,6 +205,12 @@ jobs:
     strategy:
       matrix:
         image: [oauth2-proxy, keycloak, openbao]
+    # Each leg sets only its own image's output; empty outputs never overwrite.
+    outputs:
+      registry: ${{ steps.index.outputs.registry }}
+      oauth2-proxy: ${{ steps.index.outputs.oauth2-proxy }}
+      keycloak: ${{ steps.index.outputs.keycloak }}
+      openbao: ${{ steps.index.outputs.openbao }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -201,6 +231,7 @@ jobs:
           path: digests
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
       - name: Publish and sign the multi-platform index
+        id: index
         env:
           OWNER: ${{ github.repository_owner }}
           IMAGE: ${{ matrix.image }}
@@ -231,5 +262,62 @@ jobs:
             || { echo "published index is ${media}, not an OCI image index" >&2; exit 1; }
           digest=$(docker buildx imagetools inspect "${name}:${tag}" --format '{{.Manifest.Digest}}')
           cosign sign --yes "${name}@${digest}"
+          echo "registry=ghcr.io/${OWNER,,}" >> "$GITHUB_OUTPUT"
+          echo "${IMAGE}=${digest}" >> "$GITHUB_OUTPUT"
           echo "### ${IMAGE}" >> "$GITHUB_STEP_SUMMARY"
           echo "Deploy: \`${name}@${digest}\` (also \`:latest\`, \`:${version}\`)" >> "$GITHUB_STEP_SUMMARY"
+  # SLSA Build L3: the official SLSA builder signs the index's provenance in its own
+  # isolated reusable workflow, which nothing in this repository can alter.
+  provenance:
+    needs: index
+    permissions:
+      actions: read
+      id-token: write
+      packages: write
+    strategy:
+      matrix:
+        image: [oauth2-proxy, keycloak, openbao]
+    # The builder verifies its own release tag, so it cannot be pinned by commit.
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@v2.1.0 # zizmor: ignore[unpinned-uses]
+    with:
+      image: ${{ needs.index.outputs.registry }}/${{ matrix.image }}
+      digest: ${{ needs.index.outputs[matrix.image] }}
+      registry-username: ${{ github.actor }}
+      # Like the Cosign signatures, a private repo's provenance goes to the public transparency log.
+      private-repository: ${{ github.event.repository.private }}
+    secrets:
+      registry-password: ${{ secrets.GITHUB_TOKEN }}
+  verify:
+    needs: [index, provenance]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [oauth2-proxy, keycloak, openbao]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - name: Verify signatures, SBOMs, VEX and SLSA provenance of the published image
+        env:
+          IMAGE: ${{ matrix.image }}
+          IMAGE_REF: ${{ needs.index.outputs.registry }}/${{ matrix.image }}@${{ needs.index.outputs[matrix.image] }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          go install "github.com/slsa-framework/slsa-verifier/v2/cli/slsa-verifier@v$(jq -r .slsa_verifier_version dependencies.lock.json)"
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          echo "### ${IMAGE} verification" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/verify.py "${IMAGE_REF}" --repo "${GITHUB_REPOSITORY}" | tee -a "$GITHUB_STEP_SUMMARY"
