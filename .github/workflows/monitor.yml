@@ -5,14 +5,12 @@ on:
       timezone: 'America/Nuuk'
   workflow_dispatch:
   # Rescan right after a release from main, so the monitor issue closes once fixes ship.
-  workflow_run:
+  # Safe here: limited to main, and no artifact or code from the triggering run is used.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: ['Build, validate, and release']
     types: [completed]
     branches: [main]
-permissions:
-  contents: read
-  packages: read
-  issues: write
+permissions: {}
 concurrency:
   group: monitor
   cancel-in-progress: false
@@ -21,6 +19,10 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,23 +38,22 @@ jobs:
         run: echo "version=v$(jq -r .trivy_version dependencies.lock.json)" >> "$GITHUB_OUTPUT"
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          version: ${{ steps.scanner.outputs.version }}
+          version: ${{ steps.scanner.outputs.version }} # zizmor: ignore[unpinned-tools] locked in dependencies.lock.json
       # A multi-platform tag resolves to one platform by default, so scan each one.
+      # Unfixed findings stay in: the report checks them against KEV and EPSS.
       - name: Scan every published image and platform
         env:
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
           for image in oauth2-proxy keycloak openbao; do
-            ignore=()
-            [ "$image" != keycloak ] && ignore=(--ignorefile ".trivyignore-$image.yaml")
             for arch in amd64 arm64; do
-              trivy image --quiet --scanners vuln --ignore-unfixed --platform "linux/$arch" \
-                "${ignore[@]}" --format json --output "$image-$arch.json" \
+              trivy image --quiet --scanners vuln --platform "linux/$arch" \
+                --vex "vex/$image.openvex.json" --format json --output "$image-$arch.json" \
                 "ghcr.io/${OWNER,,}/$image:latest"
             done
           done
-      - name: Report upstream updates and fixable vulnerabilities
+      - name: Report upstream updates, fixable and exploited vulnerabilities
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -113,7 +114,7 @@ jobs:
         run: echo "version=v$(jq -r .trivy_version dependencies.lock.json)" >> "$GITHUB_OUTPUT"
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          version: ${{ steps.scanner.outputs.version }}
+          version: ${{ steps.scanner.outputs.version }} # zizmor: ignore[unpinned-tools] locked in dependencies.lock.json
       # Java library fixes come from scanning the Keycloak image the updated lock builds.
       - name: Pin fixed Keycloak libraries
         run: |

@@ -1,7 +1,9 @@
 # Security scope and evidence
 
 Status: **hardened; not assessed or certified**. The CIS Docker Benchmark image
-controls (section 4) are met and self-checked; see `compliance/control-matrix.csv`.
+controls (section 4) are met and self-checked. `compliance/control-matrix.csv` also maps
+NIST SP 800-190, NIST SP 800-218 (SSDF), SLSA, SBOM, VEX, KEV/EPSS, SCAP/OVAL and CNSA,
+marking each row self-checked, partial, not met or not applicable.
 
 CIS/STIG compliance is not a property inferred from a small image or a vulnerability
 scan. FIPS validation concerns exact modules and their Security Policies, including
@@ -22,7 +24,12 @@ operating environments and approved use. No badges or compliance labels are emit
 | Restricted temporary storage | Owned bounded tmpfs with noexec/nosuid/nodev | Compose and smoke test |
 | Verified build inputs | Digest-pinned bases and checksum-pinned archives/JARs | Distroless runtime digests in dependencies.lock.json |
 | Authenticated database TLS | Explicit JDBC verify-full + CA path | Requires live certificate/hostname test |
-| Supply-chain evidence | Native builds, fix-available CVE gate at all severities, enforced OpenPGP non-applicability, Cosign signing + SBOM attestation on every image; GitHub-native SLSA provenance only on a public/Enterprise repo | GitHub Actions must run in user's repo |
+| Supply-chain evidence | Native builds, fix-available CVE gate at all severities, Cosign signing plus SPDX, CycloneDX and OpenVEX attestations on every image; GitHub-native SLSA provenance only on a public/Enterprise repo | GitHub Actions must run in user's repo |
+| Exploit-aware gate | Any finding in CISA KEV or with EPSS >= 0.1 blocks a release, fixed or not, until fixed or covered by a reviewed `not_affected` statement in `vex/` | Daily feeds; monitor reports them |
+| No embedded secrets | Trivy secret scanner in the release gate | Images |
+| Deployment verification | `make verify IMAGE=...@sha256:...` checks signatures, SBOMs, VEX and provenance against this repository's release workflow | Railway cannot enforce it; run before changing a digest |
+| Code and workflow analysis | CodeQL `security-extended` (Go, Java, Python, Actions), zizmor workflow audit, OpenSSF Scorecard | Repository |
+| Source protection | Ruleset on `main`; secret scanning with push protection | Repository settings |
 | Public access boundary | Private upstreams, only gateway app domain | Operator must verify Railway exposure |
 
 `compliance/control-matrix.csv` maps these controls to the CIS Docker Benchmark section 4
@@ -59,6 +66,24 @@ A dependency PR may update BCFIPS versions to match Keycloak, but requires human
 of the corresponding certificates and operating conditions. If the combination cannot
 be qualified on Railway, the deployment cannot be called compliant there.
 
+## VEX statements
+
+`vex/<image>.openvex.json` holds the only exclusions any scan applies. Add a
+`not_affected` statement only after reviewing the code path, with a justification
+and the evidence; never generate one automatically to make a gate pass. Unfixed
+findings without a statement stay visible in the scan artifacts and
+`compliance/vulnerability-findings.csv`.
+
+## Not met, and why
+
+- SLSA Build L3: provenance is signed by a workflow this repository controls, not an
+  isolated reusable builder.
+- CNSA 2.0: algorithms are FIPS-approved, but the CNSA suite is not enforced, and public
+  TLS terminates at the hosting edge.
+- NIST SP 800-190 4.1.3: inputs are pinned and verified, but image contents are not
+  malware-scanned.
+- SSDF PW.7: code is analysed automatically; no second person reviews changes.
+
 ## Required assessment records
 
 Record benchmark/STIG version, control ID, scope, implementation, evidence, status,
@@ -70,6 +95,12 @@ and functional test aid.
 Sources:
 
 - https://www.cisecurity.org/benchmark/docker
+- https://csrc.nist.gov/pubs/sp/800/190/final
+- https://csrc.nist.gov/pubs/sp/800/218/final
+- https://slsa.dev/spec/v1.0/levels
+- https://openvex.dev
+- https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+- https://www.first.org/epss
 - https://www.cyber.mil/stigs/downloads/
 - https://dl.dod.cyber.mil/wp-content/uploads/devsecops/pdf/Final_DevSecOps_Enterprise_Container_Hardening_Guide_1.2.pdf
 - https://go.dev/doc/security/fips140

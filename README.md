@@ -5,7 +5,8 @@ The GitHub Actions pipeline builds on native runners, tests and scans before
 publication, and publishes signed multi-platform images to GHCR.
 
 A release is blocked if any image has a vulnerability with an upstream fix, at any
-severity. Vulnerabilities without a fix (currently Debian base packages) do not block;
+severity, or any vulnerability that is known or likely to be exploited (CISA KEV, or
+EPSS >= 0.1), fix or not. Other vulnerabilities without a fix (currently Debian base packages) do not block;
 they are listed in [SECURITY-SCAN.md](SECURITY-SCAN.md) and
 `compliance/vulnerability-findings.csv`.
 
@@ -27,7 +28,8 @@ The workflows must be at the repository root to be discovered by GitHub.
 
 In GitHub:
 
-1. Protect `main`; require the six native `build` matrix checks.
+1. Protect `main`; require the six native `build` matrix checks. Enable secret scanning
+   and push protection under Settings → Advanced Security.
 2. Enable the monitor workflow (`monitor.yml`). It runs daily at 03:00 America/Nuuk
    and can also be run manually in Actions. Add the repository secret
    `UPDATE_PR_TOKEN`: a fine-grained personal access token for this repository only,
@@ -184,15 +186,16 @@ review. Dependabot handles pinned GitHub Action updates.
 Vulnerabilities with an available upstream fix, at every severity, block publication;
 the gate sets `ignore-unfixed`. Findings with no fix — currently Debian base-OS packages
 in the distroless images and `go-jose/v3` in OpenBao — are kept in each run's scan artifacts and in
-`compliance/vulnerability-findings.csv`, and reviewed there instead of blocking. The
-only explicit exclusion is GO-2026-5932 on the gateway and OpenBao binaries: the
-advisory concerns OpenPGP, which is absent from their target-platform dependency graphs.
-Every Go build and the smoke test enforce that absence. If OpenPGP is introduced,
-the build fails before scanning. The evidence is retained in the image at
-`/usr/share/ourimageshardened/packages.txt`. `.trivyignore-oauth2-proxy.yaml` and
-`.trivyignore-openbao.yaml` scope the exclusion to that finding, package, and binary
-path; it is never applied to Keycloak.
-The unfiltered JSON report remains available in each workflow run’s scan artifacts.
+`compliance/vulnerability-findings.csv`, and reviewed there instead of blocking, unless
+they are known or likely to be exploited: any finding in the CISA KEV catalog or with an
+EPSS score of 0.1 or more blocks publication, fixed or not (`scripts/exploits.py`).
+Embedded secrets also block publication. The only exclusions any scan applies are
+reviewed OpenVEX statements in `vex/<image>.openvex.json`; see
+[SECURITY-CONTROLS.md](SECURITY-CONTROLS.md#vex-statements).
+Every Go build and the smoke test still enforce that OpenPGP is absent from the gateway
+and OpenBao dependency graphs; the evidence is retained in the image at
+`/usr/share/ourimageshardened/packages.txt`.
+The full JSON report, with any VEX-suppressed findings, remains available in each workflow run’s scan artifacts.
 A clean scan does not establish compliance.
 The gateway and OpenBao apply explicitly pinned `golang.org/x/crypto`, `golang.org/x/net` and gRPC security updates
 from `go_security_updates` in the lock, verified through Go's checksum database. OpenBao also
@@ -203,8 +206,8 @@ fails if an expected upstream library has changed. Keycloak's distroless runtime
 Native build jobs have read-only repository permissions. Publication jobs download
 the tested artifacts and never execute application images or untrusted PR code.
 
-Every published architecture image is signed and carries a keyless Cosign SBOM
-attestation, both bound to the workflow's GitHub OIDC identity. These need no
+Every published architecture image is signed and carries keyless Cosign SPDX SBOM,
+CycloneDX SBOM and OpenVEX attestations, all bound to the workflow's GitHub OIDC identity. These need no
 signing key or repository secret and work on a user-owned private repo. The
 final multi-platform index is signed after assembly. Local builds are unsigned
 until published by this workflow.
@@ -215,7 +218,20 @@ a public repo or an org/Enterprise plan, so they self-skip on a user-owned
 private repo. The Cosign SBOM attestation above does not depend on that.
 
 Verify the GitHub workflow identity, issuer, and exact digest when consuming
-signatures or attestations. They prove publisher identity, not compliance.
+signatures or attestations. They prove publisher identity, not compliance. Before
+pointing a service at a new digest, run (needs `cosign`, `gh` and Docker Buildx):
+
+```sh
+make verify IMAGE=ghcr.io/<owner>/<image>@sha256:...
+```
+
+It checks the index and each platform's signature, both SBOMs, the VEX document and
+the SLSA provenance against this repository's release workflow on `main`.
+
+Every pull request and push to `main` also runs CodeQL (`security-extended`, Go, Java,
+Python and Actions); workflow changes run the zizmor audit, which fails on any finding.
+OpenSSF Scorecard runs weekly and on pushes to `main`. Their results appear under the
+repository's Security tab.
 
 ## Deployment
 

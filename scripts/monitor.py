@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print a Markdown report of available updates and fixable vulnerabilities.
+"""Print a Markdown report of available updates, fixable and exploited vulnerabilities.
 
 Usage: monitor.py IMAGE=TRIVY_JSON [...]
 Prints nothing when there is nothing to act on.
@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 
 import dependencies
+import exploits
 
 # Derived from a version change; listing them separately only adds noise.
 DERIVED = ('url', 'sha256', 'commit')
@@ -52,6 +53,11 @@ def main(scans):
                         + table(('Image', 'Vulnerability', 'Severity', 'Package', 'Installed', 'Fixed'), rows)
                         + '\n\nDebian fixes, Keycloak library fixes and base refreshes arrive in the dependency '
                         'update PR, which merges itself once its checks pass.')
+    if rows := exploits.exploitable(scans):
+        sections.append('## Exploited or likely exploited findings in published `:latest` images\n\n'
+                        + table(('Image', 'Vulnerability', 'CISA KEV', 'EPSS', 'Package'), rows)
+                        + f'\n\nThese block the next release (KEV, or EPSS >= {exploits.EPSS_THRESHOLD}) '
+                        'until fixed or covered by a reviewed not_affected statement in `vex/`.')
     if sections:
         print('\n\n'.join(sections))
 

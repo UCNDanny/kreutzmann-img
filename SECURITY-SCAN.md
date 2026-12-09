@@ -42,10 +42,14 @@ pinned v4 dependency does not remove v3 from the binary.
 - Go FIPS module changes remain manual.
 - Release jobs preserve the unfiltered JSON scan artifact even when the gate fails.
 
-The GO-2026-5932 OpenPGP exclusions remain limited to the two Go binary paths and
-package. Both builds enforce that OpenPGP is absent from their target dependency
-graphs. No exclusions were widened for this update. Do not ignore fixable findings
-or equate a scanner result with FIPS, CIS or STIG compliance.
+- Any finding in CISA KEV or with EPSS >= 0.1 blocks a release whether or not a fix
+  exists; the monitor reports them too. As of 2026-12-09 no finding is in KEV and the
+  highest EPSS score is 0.058 (CVE-2018-20796, glibc in Keycloak).
+- Embedded secrets block a release; none were found on 2026-12-09.
+
+The GO-2026-5932 exclusions were removed: the advisory no longer appears in any image.
+The only exclusions are reviewed OpenVEX statements in `vex/`, currently none. Do not
+ignore fixable findings or equate a scanner result with FIPS, CIS or STIG compliance.
 
 ## Validation boundary
 

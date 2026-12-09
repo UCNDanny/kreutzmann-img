@@ -31,8 +31,12 @@ jobs:
         run: python3 scripts/dependencies.py --build '${{ matrix.image }}' --platform 'linux/${{ matrix.arch }}'
       - name: Smoke test the built image under runtime restrictions
         run: python3 scripts/smoke.py '${{ matrix.image }}'
-      - name: Record all vulnerability findings before filtering
+      # Findings covered by a reviewed VEX statement stay in the report as suppressed.
+      - name: Record every vulnerability finding, fixed or not
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_VEX: vex/${{ matrix.image }}.openvex.json
+          TRIVY_SHOW_SUPPRESSED: 'true'
         with:
           image-ref: kreutzmann-img/${{ matrix.image }}:local
           version: ${{ steps.scanner.outputs.version }}
@@ -40,17 +44,22 @@ jobs:
           format: json
           output: vulnerabilities.json
           exit-code: '0'
-      - name: Block publication on fixable vulnerabilities at any severity
+      - name: Block publication on fixable vulnerabilities at any severity and on embedded secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_VEX: vex/${{ matrix.image }}.openvex.json
         with:
           image-ref: kreutzmann-img/${{ matrix.image }}:local
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           version: ${{ steps.scanner.outputs.version }}
           ignore-unfixed: true
-          scanners: vuln
-          trivyignores: ${{ matrix.image != 'keycloak' && format('.trivyignore-{0}.yaml', matrix.image) || '' }}
+          scanners: vuln,secret
           exit-code: '1'
           format: table
+      - name: Block publication on known or likely exploited vulnerabilities, fixed or not
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: python3 scripts/exploits.py "${IMAGE}=vulnerabilities.json"
       - name: Preserve vulnerability report even when the gate fails
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -67,6 +76,14 @@ jobs:
           version: ${{ steps.scanner.outputs.version }}
           output: sbom.spdx.json
           exit-code: '0'
+      - name: Generate per-architecture CycloneDX SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: kreutzmann-img/${{ matrix.image }}:local
+          format: cyclonedx
+          version: ${{ steps.scanner.outputs.version }}
+          output: sbom.cdx.json
+          exit-code: '0'
       - name: Export the tested image
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: docker save 'kreutzmann-img/${{ matrix.image }}:local' -o image.tar
@@ -77,6 +94,8 @@ jobs:
           path: |
             image.tar
             sbom.spdx.json
+            sbom.cdx.json
+            vex/${{ matrix.image }}.openvex.json
           retention-days: 3
           compression-level: 0
   publish:
@@ -149,11 +168,16 @@ jobs:
       # Keyless Cosign SBOM attestation. Uses the same GitHub OIDC identity as
       # signing and works on a user-owned private repo, so every published image
       # carries an SBOM attestation regardless of plan.
-      - name: Attest the SBOM to the registry
+      - name: Attest the SBOMs and VEX document to the registry
         env:
           IMAGE_NAME: ${{ steps.image.outputs.name }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
-        run: cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          VEX: vex/${{ matrix.image }}.openvex.json
+        run: |
+          set -euo pipefail
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          cosign attest --yes --type openvex --predicate "${VEX}" "${IMAGE_NAME}@${IMAGE_DIGEST}"
       # GitHub-native artifact attestations add SLSA build provenance and a second
       # SBOM attestation. GitHub only issues these for a public repo or an
       # org/Enterprise plan, so they self-skip on a user-owned private repo.
