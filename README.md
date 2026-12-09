@@ -219,14 +219,16 @@ private repo. The Cosign SBOM attestation above does not depend on that.
 
 Verify the GitHub workflow identity, issuer, and exact digest when consuming
 signatures or attestations. They prove publisher identity, not compliance. Before
-pointing a service at a new digest, run (needs `cosign`, `gh` and Docker Buildx):
+pointing a service at a new digest, run (needs `cosign`, `slsa-verifier`, `gh` and Docker Buildx):
 
 ```sh
 make verify IMAGE=ghcr.io/<owner>/<image>@sha256:...
 ```
 
 It checks the index and each platform's signature, both SBOMs, the VEX document and
-the SLSA provenance against this repository's release workflow on `main`.
+the SLSA provenance against this repository's release workflow on `main`, and the
+index's SLSA Build L3 provenance, signed by the official SLSA container builder
+(slsa-github-generator), against this repository and branch.
 
 Every pull request and push to `main` also runs CodeQL (`security-extended`, Go, Java,
 Python and Actions); workflow changes run the zizmor audit, which fails on any finding.

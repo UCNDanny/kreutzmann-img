@@ -2,7 +2,7 @@
 """Verify a published image before deploying it: signatures, SBOMs, VEX and SLSA provenance.
 
 Usage: verify.py ghcr.io/OWNER/IMAGE@sha256:... [--repo OWNER/REPO]
-Needs cosign, gh and docker buildx. Checks the index and every platform image.
+Needs cosign, slsa-verifier, gh and docker buildx. Checks the index and every platform image.
 """
 import argparse
 import json
@@ -42,6 +42,9 @@ def main():
     if not platforms:
         sys.exit(f'{args.image} is not a multi-platform index.')
     ok = check('index signature', ['cosign', 'verify', *identity, args.image])
+    ok &= check('index SLSA Build L3 provenance',
+                ['slsa-verifier', 'verify-image', args.image,
+                 '--source-uri', f'github.com/{repo}', '--source-branch', 'main'])
     for platform, ref in platforms:
         ok &= check(f'{platform} signature', ['cosign', 'verify', *identity, ref])
         for kind in ATTESTATIONS:

@@ -18,6 +18,8 @@ operating environments and approved use. No badges or compliance labels are emit
 | No build toolchain in final image | Multi-stage source builds | Images |
 | Health check | `HEALTHCHECK` runs `/usr/bin/healthcheck` (FIPS build) against `HEALTHCHECK_URL` | Image; Railway uses its own health checks |
 | No setuid/setgid files | Smoke test fails on any such file | Images |
+| Immutable application files | Smoke test fails on any world-writable path or any file owned by the runtime user; it may own only its data directories | Images |
+| SLSA Build L3 provenance | The official SLSA container builder signs each index's provenance in its own isolated workflow; `make verify` checks it with `slsa-verifier` | Release from `main` |
 | `COPY` only | Remote inputs fetched with `curl` and verified with `sha256sum` | Build stages |
 | Read-only root filesystem | Compose and smoke test | Railway enforcement unverified |
 | Dropped capabilities / no privilege escalation | Compose and smoke test | Railway enforcement unverified |
@@ -76,8 +78,6 @@ findings without a statement stay visible in the scan artifacts and
 
 ## Not met, and why
 
-- SLSA Build L3: provenance is signed by a workflow this repository controls, not an
-  isolated reusable builder.
 - CNSA 2.0: algorithms are FIPS-approved, but the CNSA suite is not enforced, and public
   TLS terminates at the hosting edge.
 - NIST SP 800-190 4.1.3: inputs are pinned and verified, but image contents are not
