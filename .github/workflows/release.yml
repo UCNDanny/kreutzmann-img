@@ -27,6 +27,15 @@ jobs:
         id: scanner
         run: echo "version=v$(jq -r .trivy_version dependencies.lock.json)" >> "$GITHUB_OUTPUT"
       - run: python3 -m unittest discover -s tests -v
+      # Files are stored by checksum and verified on fetch and again in the build, so a
+      # cached copy cannot change what is built; it only spares rate-limited downloads.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 zizmor: ignore[cache-poisoning]
+        with:
+          path: .build/inputs
+          key: inputs-${{ matrix.image }}-${{ matrix.arch }}-${{ hashFiles('dependencies.lock.json') }}
+          restore-keys: inputs-${{ matrix.image }}-${{ matrix.arch }}-
+      - name: Fetch and verify locked build inputs
+        run: python3 scripts/dependencies.py --fetch '${{ matrix.image }}' --platform 'linux/${{ matrix.arch }}'
       - name: Build natively from locked inputs
         run: python3 scripts/dependencies.py --build '${{ matrix.image }}' --platform 'linux/${{ matrix.arch }}'
       - name: Smoke test the built image under runtime restrictions

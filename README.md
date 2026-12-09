@@ -130,7 +130,12 @@ Build through this script so all required build arguments come from the lock.
 Base-image ARGs also have valid digest-pinned defaults, synchronized by the dependency
 updater, so Docker's default-image checks do not emit warnings. Do not replace them
 with `latest`.
-Upstream source archives are downloaded from locked URLs. Keycloak also copies
+Every remote input (source archives, BCFIPS and replacement JARs, Debian packages) is
+fetched once from its locked URL into `.build/inputs/`, stored under its SHA-256, and
+passed to the build as the `inputs` context; the Dockerfile checks the checksum again,
+and the build itself downloads nothing but Go modules. Fetching waits out rate limits
+(`Retry-After`, up to eight attempts), and CI caches the store per image and platform.
+`python3 scripts/dependencies.py --fetch <image>` fills it ahead of a build. Keycloak also copies
 its launcher, JVM options, security-update script, and lock from this repository.
 Neither build needs deployment secrets.
 

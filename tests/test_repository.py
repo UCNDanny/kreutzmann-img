@@ -106,6 +106,32 @@ class RepositoryTests(unittest.TestCase):
             report.flush()
             rows = exploits.exploitable([f'img={report.name}'])
         self.assertEqual([row[1] for row in rows], ['CVE-1-1', 'CVE-1-2'])
+    def test_keycloak_inputs_cover_every_locked_download_for_the_platform(self):
+        lock = json.loads((ROOT / 'dependencies.lock.json').read_text())
+        found = dict(module.inputs('keycloak', 'linux/arm64'))
+        self.assertIn(lock['keycloak']['url'], found)
+        for provider in lock['bcfips'].values():
+            self.assertEqual(found[provider['url']], provider['sha256'])
+        for update in lock['debian_security_updates']:
+            self.assertIn(update['debs']['arm64']['url'], found)
+            self.assertNotIn(update['debs']['amd64']['url'], found)
+    def test_fetch_waits_out_rate_limits_and_honours_retry_after(self):
+        import email.message
+        import urllib.error
+        headers = email.message.Message()
+        headers['Retry-After'] = '7'
+        limited = urllib.error.HTTPError('u', 429, 'Too Many Requests', headers, None)
+        response = unittest.mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b'ok'
+        with patch.object(module.urllib.request, 'urlopen', side_effect=[limited, response]), \
+             patch.object(module.time, 'sleep') as sleep:
+            self.assertEqual(module.fetch('https://example.org/a'), b'ok')
+        sleep.assert_called_once_with(7)
+        missing = urllib.error.HTTPError('u', 404, 'Not Found', email.message.Message(), None)
+        with patch.object(module.urllib.request, 'urlopen', side_effect=missing), \
+             patch.object(module.time, 'sleep') as sleep, self.assertRaises(urllib.error.HTTPError):
+            module.fetch('https://example.org/a')
+        sleep.assert_not_called()
     def test_no_broad_health_bypass(self):
         compose = (ROOT / 'docker-compose.yml').read_text()
         self.assertNotIn('SKIP_AUTH_ROUTES', compose)
