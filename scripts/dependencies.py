@@ -177,6 +177,9 @@ def resolve():
     scanner = stable('aquasecurity/trivy')['tag_name'].lstrip('v')
     if is_newer(scanner, lock['trivy_version']):
         lock['trivy_version'] = scanner
+    verifier = stable('slsa-framework/slsa-verifier')['tag_name'].lstrip('v')
+    if is_newer(verifier, lock['slsa_verifier_version']):
+        lock['slsa_verifier_version'] = verifier
     # One Go toolchain builds every Go image: the newest patch of the highest minor they require.
     required = max((go_source(lock, 'oauth2_proxy', 'oauth2-proxy/oauth2-proxy'),
                     go_source(lock, 'openbao', 'openbao/openbao')), key=semver)

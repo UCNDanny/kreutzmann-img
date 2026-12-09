@@ -218,17 +218,24 @@ a public repo or an org/Enterprise plan, so they self-skip on a user-owned
 private repo. The Cosign SBOM attestation above does not depend on that.
 
 Verify the GitHub workflow identity, issuer, and exact digest when consuming
-signatures or attestations. They prove publisher identity, not compliance. Before
-pointing a service at a new digest, run (needs `cosign`, `slsa-verifier`, `gh` and Docker Buildx):
+signatures or attestations. They prove publisher identity, not compliance.
+
+The release workflow's final `verify` job checks every published image, and the
+daily monitor checks the published `:latest` images. Each check covers the index and
+each platform's signature, both SBOMs, the VEX document and the SLSA provenance
+against this repository's release workflow on `main`, plus the index's SLSA Build L3
+provenance, signed by the official SLSA container builder (slsa-github-generator),
+against this repository and branch. The release summary lists the result next to
+each deployable digest; a failure in the monitor opens or updates its issue. Deploy
+only digests the release summary shows as verified.
+`slsa_verifier_version` in the lock pins the verifier, refreshed by the dependency update.
+
+The same check can be run locally (needs `cosign`, `slsa-verifier`, `gh` and Docker
+Buildx), but no local installation is required:
 
 ```sh
 make verify IMAGE=ghcr.io/<owner>/<image>@sha256:...
 ```
-
-It checks the index and each platform's signature, both SBOMs, the VEX document and
-the SLSA provenance against this repository's release workflow on `main`, and the
-index's SLSA Build L3 provenance, signed by the official SLSA container builder
-(slsa-github-generator), against this repository and branch.
 
 Every pull request and push to `main` also runs CodeQL (`security-extended`, Go, Java,
 Python and Actions); workflow changes run the zizmor audit, which fails on any finding.

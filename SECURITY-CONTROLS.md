@@ -19,7 +19,7 @@ operating environments and approved use. No badges or compliance labels are emit
 | Health check | `HEALTHCHECK` runs `/usr/bin/healthcheck` (FIPS build) against `HEALTHCHECK_URL` | Image; Railway uses its own health checks |
 | No setuid/setgid files | Smoke test fails on any such file | Images |
 | Immutable application files | Smoke test fails on any world-writable path or any file owned by the runtime user; it may own only its data directories | Images |
-| SLSA Build L3 provenance | The official SLSA container builder signs each index's provenance in its own isolated workflow; `make verify` checks it with `slsa-verifier` | Release from `main` |
+| SLSA Build L3 provenance | The official SLSA container builder signs each index's provenance in its own isolated workflow; CI verification checks it with `slsa-verifier` | Release from `main` |
 | `COPY` only | Remote inputs fetched with `curl` and verified with `sha256sum` | Build stages |
 | Read-only root filesystem | Compose and smoke test | Railway enforcement unverified |
 | Dropped capabilities / no privilege escalation | Compose and smoke test | Railway enforcement unverified |
@@ -29,7 +29,7 @@ operating environments and approved use. No badges or compliance labels are emit
 | Supply-chain evidence | Native builds, fix-available CVE gate at all severities, Cosign signing plus SPDX, CycloneDX and OpenVEX attestations on every image; GitHub-native SLSA provenance only on a public/Enterprise repo | GitHub Actions must run in user's repo |
 | Exploit-aware gate | Any finding in CISA KEV or with EPSS >= 0.1 blocks a release, fixed or not, until fixed or covered by a reviewed `not_affected` statement in `vex/` | Daily feeds; monitor reports them |
 | No embedded secrets | Trivy secret scanner in the release gate | Images |
-| Deployment verification | `make verify IMAGE=...@sha256:...` checks signatures, SBOMs, VEX and provenance against this repository's release workflow | Railway cannot enforce it; run before changing a digest |
+| Deployment verification | The release's `verify` job and the daily monitor check signatures, SBOMs, VEX and provenance against this repository's release workflow (`scripts/verify.py`, also `make verify` locally) | Railway cannot enforce it; deploy only digests the release summary shows as verified |
 | Code and workflow analysis | CodeQL `security-extended` (Go, Java, Python, Actions), zizmor workflow audit, OpenSSF Scorecard | Repository |
 | Source protection | Ruleset on `main`; secret scanning with push protection | Repository settings |
 | Public access boundary | Private upstreams, only gateway app domain | Operator must verify Railway exposure |

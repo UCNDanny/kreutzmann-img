@@ -1,5 +1,6 @@
 {
   "trivy_version": "0.77.0",
+  "slsa_verifier_version": "2.7.1",
   "go_fips_module": "v1.0.0",
   "go_security_updates": {
     "crypto": "v0.60.0",
