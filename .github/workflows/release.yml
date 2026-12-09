@@ -283,6 +283,8 @@ jobs:
       image: ${{ needs.index.outputs.registry }}/${{ matrix.image }}
       digest: ${{ needs.index.outputs[matrix.image] }}
       registry-username: ${{ github.actor }}
+      # Like the Cosign signatures, a private repo's provenance goes to the public transparency log.
+      private-repository: ${{ github.event.repository.private }}
     secrets:
       registry-password: ${{ secrets.GITHUB_TOKEN }}
   verify:

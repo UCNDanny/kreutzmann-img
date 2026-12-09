@@ -31,6 +31,8 @@ def main():
         sys.exit('Give the image by digest: NAME@sha256:...')
     repo = args.repo or subprocess.check_output(
         ['gh', 'repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], text=True).strip()
+    # Read from GitHub, never a flag, so a public release is always held to every check.
+    private = subprocess.check_output(['gh', 'api', f'repos/{repo}', '--jq', '.private'], text=True).strip() == 'true'
     identity = ['--certificate-identity',
                 f'https://github.com/{repo}/.github/workflows/release.yml@refs/heads/main',
                 '--certificate-oidc-issuer', ISSUER]
@@ -50,6 +52,9 @@ def main():
         for kind in ATTESTATIONS:
             ok &= check(f'{platform} {kind} attestation',
                         ['cosign', 'verify-attestation', '--type', kind, *identity, ref])
+        if private:
+            print(f'skip  {platform} GitHub SLSA provenance (GitHub issues none for a private user repo)')
+            continue
         ok &= check(f'{platform} SLSA provenance',
                     ['gh', 'attestation', 'verify', f'oci://{ref}', '--repo', repo,
                      '--signer-workflow', f'{repo}/.github/workflows/release.yml',
