@@ -20,35 +20,33 @@ FROM ${JAVA_IMAGE} AS runtime-base
 
 FROM ${UBI_IMAGE} AS build
 ARG TARGETARCH
-ARG SOURCE_URL
 ARG SOURCE_SHA256
-ARG BC_FIPS_URL
 ARG BC_FIPS_SHA256
-ARG BCTLS_FIPS_URL
 ARG BCTLS_FIPS_SHA256
-ARG BCPKIX_FIPS_URL
 ARG BCPKIX_FIPS_SHA256
-ARG BCUTIL_FIPS_URL
 ARG BCUTIL_FIPS_SHA256
 RUN microdnf install -y --setopt=install_weak_deps=0 java-21-openjdk-devel tar gzip && microdnf clean all
-RUN fetch() { curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-max-time 300 -o "$3" "$1" && echo "$2  $3" | sha256sum -c -; } \
-    && fetch "${SOURCE_URL}" "${SOURCE_SHA256}" /tmp/keycloak.tar.gz \
+# Inputs are fetched once by scripts/dependencies.py, stored by checksum, and verified again here.
+RUN --mount=type=bind,from=inputs,target=/inputs \
+    take() { echo "$1  /inputs/$1" | sha256sum -c - && cp "/inputs/$1" "$2"; } \
+    && take "${SOURCE_SHA256}" /tmp/keycloak.tar.gz \
     && mkdir -p /opt/keycloak && tar -xzf /tmp/keycloak.tar.gz --strip-components=1 -C /opt/keycloak \
+    && rm /tmp/keycloak.tar.gz \
     && mkdir -p /opt/keycloak/providers \
-    && fetch "${BC_FIPS_URL}" "${BC_FIPS_SHA256}" /opt/keycloak/providers/bc-fips.jar \
-    && fetch "${BCTLS_FIPS_URL}" "${BCTLS_FIPS_SHA256}" /opt/keycloak/providers/bctls-fips.jar \
-    && fetch "${BCPKIX_FIPS_URL}" "${BCPKIX_FIPS_SHA256}" /opt/keycloak/providers/bcpkix-fips.jar \
-    && fetch "${BCUTIL_FIPS_URL}" "${BCUTIL_FIPS_SHA256}" /opt/keycloak/providers/bcutil-fips.jar
+    && take "${BC_FIPS_SHA256}" /opt/keycloak/providers/bc-fips.jar \
+    && take "${BCTLS_FIPS_SHA256}" /opt/keycloak/providers/bctls-fips.jar \
+    && take "${BCPKIX_FIPS_SHA256}" /opt/keycloak/providers/bcpkix-fips.jar \
+    && take "${BCUTIL_FIPS_SHA256}" /opt/keycloak/providers/bcutil-fips.jar
 # Stable provider mtimes prevent optimized-start rebuild detection after COPY.
 RUN chmod 0644 /opt/keycloak/providers/*.jar \
     && touch -m --date=@1700000000 /opt/keycloak/providers/*.jar
 ENV KC_DB=postgres KC_HEALTH_ENABLED=true KC_METRICS_ENABLED=true KC_FEATURES=fips KC_FIPS_MODE=strict
 COPY dependencies.lock.json /tmp/dependencies.lock.json
 COPY scripts/keycloak-security-updates.py /tmp/keycloak-security-updates.py
-RUN python3 /tmp/keycloak-security-updates.py
+RUN --mount=type=bind,from=inputs,target=/inputs python3 /tmp/keycloak-security-updates.py
 COPY --from=runtime-base /var/lib/dpkg/status.d /tmp/base-status.d
 COPY scripts/debian-security-updates.py /tmp/debian-security-updates.py
-RUN python3 /tmp/debian-security-updates.py
+RUN --mount=type=bind,from=inputs,target=/inputs python3 /tmp/debian-security-updates.py
 RUN /opt/keycloak/bin/kc.sh build
 
 COPY scripts/KeycloakLauncher.java /tmp/KeycloakLauncher.java

@@ -9,7 +9,6 @@ RUN test -s /etc/ssl/certs/ca-certificates.crt
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build
 ARG VERSION
 ARG COMMIT
-ARG SOURCE_URL
 ARG SOURCE_SHA256
 ARG GOFIPS140
 ARG CRYPTO_VERSION
@@ -21,9 +20,10 @@ ARG TARGETOS
 ARG TARGETARCH
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 WORKDIR /src
-RUN curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-max-time 300 -o /tmp/source.tar.gz "${SOURCE_URL}" \
-    && echo "${SOURCE_SHA256}  /tmp/source.tar.gz" | sha256sum -c - \
-    && tar -xzf /tmp/source.tar.gz --strip-components=1 -C /src
+# Inputs are fetched once by scripts/dependencies.py, stored by checksum, and verified again here.
+RUN --mount=type=bind,from=inputs,target=/inputs \
+    echo "${SOURCE_SHA256}  /inputs/${SOURCE_SHA256}" | sha256sum -c - \
+    && tar -xzf "/inputs/${SOURCE_SHA256}" --strip-components=1 -C /src
 # Apply reviewed security updates while retaining Go checksum-database validation.
 RUN go get golang.org/x/crypto@${CRYPTO_VERSION} golang.org/x/net@${NET_VERSION} google.golang.org/grpc@${GRPC_VERSION} \
         github.com/go-jose/go-jose/v4@${JOSE_VERSION} \

@@ -10,7 +10,6 @@ import json
 import os
 from pathlib import Path
 import tarfile
-import urllib.request
 
 lock = json.loads(Path('/tmp/dependencies.lock.json').read_text())
 arch = os.environ['TARGETARCH']
@@ -43,8 +42,8 @@ for update in lock['debian_security_updates']:
     if not installed.is_file() or field(installed.read_text(), 'Version') != update['base_version']:
         raise RuntimeError(f'Runtime base changed {package}; review or remove its security update')
     deb = update['debs'][arch]
-    with urllib.request.urlopen(deb['url'], timeout=120) as response:
-        data = response.read()
+    # Fetched once into the checksum-addressed inputs mount by scripts/dependencies.py.
+    data = Path('/inputs', deb['sha256']).read_bytes()
     if hashlib.sha256(data).hexdigest() != deb['sha256']:
         raise RuntimeError(f'Checksum mismatch: {package} {arch}')
     members = ar_members(data)

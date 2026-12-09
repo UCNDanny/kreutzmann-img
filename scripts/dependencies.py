@@ -10,12 +10,15 @@ import re
 import subprocess
 import sys
 import tarfile
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / 'dependencies.lock.json'
+INPUTS = ROOT / '.build/inputs'
 IMAGES = ('oauth2-proxy', 'keycloak', 'openbao')
 
 def sync_base_defaults(lock):
@@ -27,12 +30,51 @@ def sync_base_defaults(lock):
                             lambda match: f'ARG {name.upper()}_IMAGE={ref}', source, flags=re.M)
         path.write_text(source)
 
-def fetch(url):
+def fetch(url, attempts=8):
     headers = {'User-Agent': 'ourimageshardened', 'Accept': 'application/vnd.github+json'}
     if url.startswith('https://api.github.com/') and os.getenv('GH_TOKEN'):
         headers['Authorization'] = 'Bearer ' + os.environ['GH_TOKEN']
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
-        return response.read()
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            # Rate limits and server errors pass; anything else is a real failure.
+            if attempt == attempts or (error.code != 429 and error.code < 500):
+                raise
+            retry_after = error.headers.get('Retry-After', '')
+            wait = int(retry_after) if retry_after.isdigit() else min(15 * 2 ** (attempt - 1), 180)
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == attempts:
+                raise
+            wait = min(15 * 2 ** (attempt - 1), 180)
+        print(f'{url}: attempt {attempt} failed; retrying in {wait}s', file=sys.stderr, flush=True)
+        time.sleep(wait)
+
+def inputs(image, platform):
+    """Every remote file a build of image for platform needs, as (url, sha256)."""
+    lock = json.loads(LOCK.read_text())
+    key = image.replace('-', '_')
+    found = [(lock[key]['url'], lock[key]['sha256'])]
+    if image == 'keycloak':
+        arch = platform.split('/')[1]
+        found += [(p['url'], p['sha256']) for p in lock['bcfips'].values()]
+        found += [(u['url'], u['sha256']) for u in lock['keycloak_security_updates']]
+        found += [(u['debs'][arch]['url'], u['debs'][arch]['sha256']) for u in lock['debian_security_updates']]
+    return found
+
+def fetch_inputs(image, platform):
+    """Download each input once into a content-addressed store; builds read it, never the network."""
+    INPUTS.mkdir(parents=True, exist_ok=True)
+    for url, sha256 in inputs(image, platform):
+        path = INPUTS / sha256
+        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == sha256:
+            continue
+        data = fetch(url)
+        if hashlib.sha256(data).hexdigest() != sha256:
+            raise ValueError(f'Checksum mismatch: {url}')
+        path.write_bytes(data)
+    return INPUTS
 
 def api(path):
     return json.loads(fetch('https://api.github.com/' + path))
@@ -269,26 +311,24 @@ def build_args(image):
                    'GOFIPS140': d['go_fips_module']}
     if image == 'oauth2-proxy':
         o = d['oauth2_proxy']
-        return go | {'VERSION': o['version'], 'SOURCE_URL': o['url'], 'SOURCE_SHA256': o['sha256']}
+        return go | {'VERSION': o['version'], 'SOURCE_SHA256': o['sha256']}
     if image == 'openbao':
         o = d['openbao']
-        return go | {'VERSION': o['version'], 'COMMIT': o['commit'],
-                     'SOURCE_URL': o['url'], 'SOURCE_SHA256': o['sha256'],
+        return go | {'VERSION': o['version'], 'COMMIT': o['commit'], 'SOURCE_SHA256': o['sha256'],
                      'JOSE_VERSION': d['go_security_updates']['jose'],
                      'OTEL_VERSION': d['go_security_updates']['otel']}
     args = common | {'UBI_IMAGE': d['bases']['ubi'], 'JAVA_IMAGE': d['bases']['java'],
                      'GO_IMAGE': d['bases']['go'], 'GOFIPS140': d['go_fips_module']}
     k = d['keycloak']
-    args |= {'VERSION': k['version'], 'SOURCE_URL': k['url'], 'SOURCE_SHA256': k['sha256']}
+    args |= {'VERSION': k['version'], 'SOURCE_SHA256': k['sha256']}
     for name, provider in d['bcfips'].items():
-        key = name.replace('-', '_').upper()
-        args[key + '_URL'] = provider['url']
-        args[key + '_SHA256'] = provider['sha256']
+        args[name.replace('-', '_').upper() + '_SHA256'] = provider['sha256']
     return args
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--update', action='store_true')
+    parser.add_argument('--fetch', choices=IMAGES)
     parser.add_argument('--build', choices=IMAGES)
     parser.add_argument('--tag')
     parser.add_argument('--platform', default='linux/arm64' if os.uname().machine == 'arm64' else 'linux/amd64')
@@ -300,8 +340,11 @@ if __name__ == '__main__':
         lock = json.loads(LOCK.read_text())
         pin_keycloak(lock, args.pin_keycloak)
         LOCK.write_text(json.dumps(lock, indent=2) + '\n')
+    if args.fetch:
+        fetch_inputs(args.fetch, args.platform)
     if args.build:
         command = ['docker', 'buildx', 'build', '--load', '--platform', args.platform,
+                   '--build-context', f'inputs={fetch_inputs(args.build, args.platform)}',
                    '-f', str(ROOT / ('Dockerfile.' + args.build)), '-t', args.tag or ('kreutzmann-img/' + args.build + ':local')]
         for key, value in build_args(args.build).items():
             command += ['--build-arg', f'{key}={value}']
