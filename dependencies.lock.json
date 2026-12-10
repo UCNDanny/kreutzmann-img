@@ -3,10 +3,10 @@
   "slsa_verifier_version": "2.7.1",
   "go_fips_module": "v1.0.0",
   "go_security_updates": {
-    "crypto": "v0.60.0",
+    "crypto": "v0.61.0",
     "grpc": "v1.85.1",
     "jose": "v4.1.9",
-    "net": "v0.64.0",
+    "net": "v0.65.0",
     "otel": "v1.48.0"
   },
   "bases": {
@@ -14,7 +14,7 @@
     "static": "gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5",
     "ubi": "registry.access.redhat.com/ubi9/ubi-minimal:9.7@sha256:907b68736aa798b2d38255b7aa070b2a70acb90803864a40f05d0ec47556ddd0",
     "ca": "docker.io/library/alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2",
-    "java": "gcr.io/distroless/java21-debian13:nonroot@sha256:128bd878463537eef7771b50fecf68faace9089f654a2d233f1c4f344e6817d9",
+    "java": "gcr.io/distroless/java21-debian13:nonroot@sha256:249e69f52732caa6fe4d316fbad209a624ca9652f9c3f61a0dfc91105bdee0e3",
     "debian": "docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
   },
   "oauth2_proxy": {
@@ -154,36 +154,5 @@
       "sha256": "fea3d78726e49620168c3f6194ff491edfd1ec89b2df06fd5d5b73e55d74a342"
     }
   ],
-  "debian_security_updates": [
-    {
-      "package": "libc-bin",
-      "base_version": "2.41-12+deb13u5",
-      "version": "2.41-12+deb13u6",
-      "debs": {
-        "amd64": {
-          "url": "https://snapshot.debian.org/archive/debian-security/20261208T173612Z/pool/updates/main/g/glibc/libc-bin_2.41-12+deb13u6_amd64.deb",
-          "sha256": "dd40c7d860e114b554160c0c2834b91dd2d8f01d0ed20c7c429621aee15dd3b0"
-        },
-        "arm64": {
-          "url": "https://snapshot.debian.org/archive/debian-security/20261208T173612Z/pool/updates/main/g/glibc/libc-bin_2.41-12+deb13u6_arm64.deb",
-          "sha256": "4974b72a1dbe563e3331c9072a670707773bd4c416cb06d3aad7c1962703e468"
-        }
-      }
-    },
-    {
-      "package": "libc6",
-      "base_version": "2.41-12+deb13u5",
-      "version": "2.41-12+deb13u6",
-      "debs": {
-        "amd64": {
-          "url": "https://snapshot.debian.org/archive/debian-security/20261208T173612Z/pool/updates/main/g/glibc/libc6_2.41-12+deb13u6_amd64.deb",
-          "sha256": "e9bb3497fa0def62266ef6300d07ce830ef52d52922352723417d3719ef87f0e"
-        },
-        "arm64": {
-          "url": "https://snapshot.debian.org/archive/debian-security/20261208T173612Z/pool/updates/main/g/glibc/libc6_2.41-12+deb13u6_arm64.deb",
-          "sha256": "ebcfd639bfc151e63d4826ea573aebc2a1cda2e0558b544fe712ea0fbd58ac30"
-        }
-      }
-    }
-  ]
+  "debian_security_updates": []
 }
