@@ -4,7 +4,7 @@
   "go_fips_module": "v1.0.0",
   "go_security_updates": {
     "crypto": "v0.61.0",
-    "grpc": "v1.85.1",
+    "grpc": "v1.86.0",
     "jose": "v4.1.9",
     "net": "v0.65.0",
     "otel": "v1.48.0"
