@@ -3,7 +3,7 @@
   "slsa_verifier_version": "2.7.1",
   "go_fips_module": "v1.0.0",
   "go_security_updates": {
-    "crypto": "v0.61.0",
+    "crypto": "v0.62.0",
     "grpc": "v1.86.0",
     "jose": "v4.1.9",
     "net": "v0.65.0",
@@ -30,9 +30,9 @@
     "sha256": "e2bfb517a83c9712b2fb1c45187b6b018ffef642b8aaeec96f94f6d84c696da8"
   },
   "keycloak": {
-    "version": "26.8.2",
-    "url": "https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.tar.gz",
-    "sha256": "dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f"
+    "version": "26.8.3",
+    "url": "https://github.com/keycloak/keycloak/releases/download/26.8.3/keycloak-26.8.3.tar.gz",
+    "sha256": "93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641"
   },
   "bcfips": {
     "bc-fips": {
@@ -58,100 +58,10 @@
   },
   "keycloak_security_updates": [
     {
-      "file": "com.google.guava.guava-33.6.0-jre.jar",
-      "replacement_file": "com.google.guava.guava-33.7.2-jre.jar",
-      "url": "https://repo.maven.apache.org/maven2/com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar",
-      "sha256": "b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c"
-    },
-    {
-      "file": "org.mariadb.jdbc.mariadb-java-client-3.5.10.jar",
-      "replacement_file": "org.mariadb.jdbc.mariadb-java-client-3.5.11.jar",
-      "url": "https://repo.maven.apache.org/maven2/org/mariadb/jdbc/mariadb-java-client/3.5.11/mariadb-java-client-3.5.11.jar",
-      "sha256": "42604178b9e57ec08ee0035079961516f086e455d0141f0b22c6eff29fb2fff4"
-    },
-    {
       "file": "io.opentelemetry.opentelemetry-api-1.62.0.jar",
       "replacement_file": "io.opentelemetry.opentelemetry-api-1.67.0.jar",
       "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-api/1.67.0/opentelemetry-api-1.67.0.jar",
       "sha256": "538d1dff2f9a37aecbc0ef98fd17273a3affb058e734e6763a3a07a38a5fdc59"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-context-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-context-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-context/1.67.0/opentelemetry-context-1.67.0.jar",
-      "sha256": "40fb813fb5e27ec2691daa29c81b572b5b1541ef9b41e62490c3ee3e6407c55e"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-common-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-common-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-common/1.67.0/opentelemetry-common-1.67.0.jar",
-      "sha256": "da97bdb395418e16ecdcbe7ad3497f45b9e767ceda4ae7e86133e7a757ac377f"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-sdk-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-sdk-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-sdk/1.67.0/opentelemetry-sdk-1.67.0.jar",
-      "sha256": "52a8f599a368a3d62185e37053f6a53175d6fbe3ecc1d565baba13b1a854267f"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-sdk-common-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-sdk-common-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-sdk-common/1.67.0/opentelemetry-sdk-common-1.67.0.jar",
-      "sha256": "628a4c00db9561ff4c608a650d5e7fd66a1e153ccdf1ba3cdc5ac0b7c6518fea"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-sdk-trace-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-sdk-trace-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-sdk-trace/1.67.0/opentelemetry-sdk-trace-1.67.0.jar",
-      "sha256": "14d9615c8a5dcf471dcbb74902b771dcfa8656b755ac38dce904042289ccd198"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-sdk-metrics-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-sdk-metrics-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-sdk-metrics/1.67.0/opentelemetry-sdk-metrics-1.67.0.jar",
-      "sha256": "c157ff10da59a87a57e5236d9f3290792d9b749433be5e5b449a7d1604c320a9"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-sdk-logs-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-sdk-logs-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-sdk-logs/1.67.0/opentelemetry-sdk-logs-1.67.0.jar",
-      "sha256": "dd0f0b625e08787af49d7e270abc6def4c2eabc2f18f5f145b7924024a3311e3"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-sdk-extension-autoconfigure-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-sdk-extension-autoconfigure-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure/1.67.0/opentelemetry-sdk-extension-autoconfigure-1.67.0.jar",
-      "sha256": "09021cf4e41f081e11e1c00577fe03b98db0ae7fd5f73eaf4020e760fa0edb7e"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-sdk-extension-autoconfigure-spi-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-sdk-extension-autoconfigure-spi-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.67.0/opentelemetry-sdk-extension-autoconfigure-spi-1.67.0.jar",
-      "sha256": "41eb19f6caf2c655ac3139d331f5c34283f2efdb0f0b0e58765a6cc9e27f66bc"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-exporter-common-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-exporter-common-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-exporter-common/1.67.0/opentelemetry-exporter-common-1.67.0.jar",
-      "sha256": "eb61aab6d20bf105102dfa061b478b659cec17e82a50969898046456768ba09b"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-exporter-otlp-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-exporter-otlp-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-exporter-otlp/1.67.0/opentelemetry-exporter-otlp-1.67.0.jar",
-      "sha256": "6724a9c8f9f42de757682c6194c48d9fee4670cd19a85c37954eba526c58b836"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-exporter-otlp-common-1.62.0.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-exporter-otlp-common-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-exporter-otlp-common/1.67.0/opentelemetry-exporter-otlp-common-1.67.0.jar",
-      "sha256": "75530ab4d93e6fdef478d3e112713337625e70a63df357e6e7b9060c13788015"
-    },
-    {
-      "file": "io.opentelemetry.opentelemetry-api-incubator-1.62.0-alpha.jar",
-      "replacement_file": "io.opentelemetry.opentelemetry-api-incubator-1.67.0-alpha.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-api-incubator/1.67.0-alpha/opentelemetry-api-incubator-1.67.0-alpha.jar",
-      "sha256": "fea3d78726e49620168c3f6194ff491edfd1ec89b2df06fd5d5b73e55d74a342"
     }
   ],
   "debian_security_updates": []
