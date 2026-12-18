@@ -24,10 +24,10 @@
     "sha256": "94efdcf4199c8a7d3a9e6f7cd733dc4ac6817101a9880755bd21b87b5f1c6a0e"
   },
   "openbao": {
-    "version": "2.7.3",
-    "commit": "0439ef5812538733afb277b4445a54706edc1db7",
-    "url": "https://codeload.github.com/openbao/openbao/tar.gz/0439ef5812538733afb277b4445a54706edc1db7",
-    "sha256": "e2bfb517a83c9712b2fb1c45187b6b018ffef642b8aaeec96f94f6d84c696da8"
+    "version": "2.7.4",
+    "commit": "d4c90227aed1b223f313500d5aaccef7c39fdc3f",
+    "url": "https://codeload.github.com/openbao/openbao/tar.gz/d4c90227aed1b223f313500d5aaccef7c39fdc3f",
+    "sha256": "f338490574e7ce777bb1198a7f354e27d9c0d954cb4c6e9c71a9d1fe4aef3cfc"
   },
   "keycloak": {
     "version": "26.8.3",
