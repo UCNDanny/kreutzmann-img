@@ -62,7 +62,7 @@ jobs:
             oauth2-proxy=oauth2-proxy-amd64.json oauth2-proxy=oauth2-proxy-arm64.json \
             keycloak=keycloak-amd64.json keycloak=keycloak-arm64.json \
             openbao=openbao-amd64.json openbao=openbao-arm64.json > report.md
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Verify signatures, SBOMs, VEX and SLSA provenance of every published image
         env:
           OWNER: ${{ github.repository_owner }}
@@ -151,7 +151,7 @@ jobs:
       # with a personal token does not.
       - name: Open or refresh the dependency update PR
         id: pr
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.UPDATE_PR_TOKEN }}
           branch: automation/dependency-updates
