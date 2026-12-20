@@ -249,7 +249,7 @@ def resolve():
         current = providers.get(artifact, {}).get('version')
         if current and not is_newer(v, current):
             continue
-        url = f'https://repo.maven.apache.org/maven2/org/bouncycastle/{artifact}/{v}/{artifact}-{v}.jar'
+        url = f'https://maven-central.storage-download.googleapis.com/maven2/org/bouncycastle/{artifact}/{v}/{artifact}-{v}.jar'
         providers[artifact] = {'version': v, 'url': url, 'sha256': hashlib.sha256(fetch(url)).hexdigest()}
     lock['bcfips'] = providers
     for name in ('static', 'ubi', 'ca', 'java', 'debian'):
@@ -294,7 +294,7 @@ def pin_keycloak(lock, report):
                 wanted[jar] = (vuln['PkgName'], version)
     for jar, (package, version) in wanted.items():
         group, artifact = package.split(':')
-        url = (f'https://repo.maven.apache.org/maven2/{group.replace(".", "/")}/{artifact}/{version}/'
+        url = (f'https://maven-central.storage-download.googleapis.com/maven2/{group.replace(".", "/")}/{artifact}/{version}/'
                f'{artifact}-{version}.jar')
         pins[jar] = {'file': pins[jar]['file'] if jar in pins else jar,
                      'replacement_file': f'{group}.{artifact}-{version}.jar',

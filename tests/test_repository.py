@@ -78,10 +78,10 @@ class RepositoryTests(unittest.TestCase):
             json.dump({'Results': [{'Vulnerabilities': vulns}]}, report)
             report.flush()
             module.pin_keycloak(lock, report.name)
-        fetch.assert_called_once_with('https://repo.maven.apache.org/maven2/g/a/1.1.5/a-1.1.5.jar')
+        fetch.assert_called_once_with('https://maven-central.storage-download.googleapis.com/maven2/g/a/1.1.5/a-1.1.5.jar')
         self.assertEqual(lock['keycloak_security_updates'], [
             {'file': 'g.a-1.0.0.jar', 'replacement_file': 'g.a-1.1.5.jar',
-             'url': 'https://repo.maven.apache.org/maven2/g/a/1.1.5/a-1.1.5.jar',
+             'url': 'https://maven-central.storage-download.googleapis.com/maven2/g/a/1.1.5/a-1.1.5.jar',
              'sha256': hashlib.sha256(b'jar').hexdigest()}])
     def test_every_image_has_a_reviewed_openvex_document(self):
         for image in module.IMAGES:

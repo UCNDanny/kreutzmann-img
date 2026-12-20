@@ -37,22 +37,22 @@
   "bcfips": {
     "bc-fips": {
       "version": "2.1.3",
-      "url": "https://repo.maven.apache.org/maven2/org/bouncycastle/bc-fips/2.1.3/bc-fips-2.1.3.jar",
+      "url": "https://maven-central.storage-download.googleapis.com/maven2/org/bouncycastle/bc-fips/2.1.3/bc-fips-2.1.3.jar",
       "sha256": "f55fc476ede820d5c03fe87e6ced5bb0095e1dc30b387445846a3ff0274f8c0e"
     },
     "bctls-fips": {
       "version": "2.1.25",
-      "url": "https://repo.maven.apache.org/maven2/org/bouncycastle/bctls-fips/2.1.25/bctls-fips-2.1.25.jar",
+      "url": "https://maven-central.storage-download.googleapis.com/maven2/org/bouncycastle/bctls-fips/2.1.25/bctls-fips-2.1.25.jar",
       "sha256": "af604aa5b337725872651067a819ebc03aa298685572b0b2ad5343c786faad0a"
     },
     "bcpkix-fips": {
       "version": "2.1.13",
-      "url": "https://repo.maven.apache.org/maven2/org/bouncycastle/bcpkix-fips/2.1.13/bcpkix-fips-2.1.13.jar",
+      "url": "https://maven-central.storage-download.googleapis.com/maven2/org/bouncycastle/bcpkix-fips/2.1.13/bcpkix-fips-2.1.13.jar",
       "sha256": "cf161ba2f6b4505816f4661663b3e0771184a50ee5b178a0018c817b336f0e5c"
     },
     "bcutil-fips": {
       "version": "2.1.8",
-      "url": "https://repo.maven.apache.org/maven2/org/bouncycastle/bcutil-fips/2.1.8/bcutil-fips-2.1.8.jar",
+      "url": "https://maven-central.storage-download.googleapis.com/maven2/org/bouncycastle/bcutil-fips/2.1.8/bcutil-fips-2.1.8.jar",
       "sha256": "f44904f61552c823bcc3686a24052ee3135212d547754eaa2ff6532e210103cb"
     }
   },
@@ -60,7 +60,7 @@
     {
       "file": "io.opentelemetry.opentelemetry-api-1.62.0.jar",
       "replacement_file": "io.opentelemetry.opentelemetry-api-1.67.0.jar",
-      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-api/1.67.0/opentelemetry-api-1.67.0.jar",
+      "url": "https://maven-central.storage-download.googleapis.com/maven2/io/opentelemetry/opentelemetry-api/1.67.0/opentelemetry-api-1.67.0.jar",
       "sha256": "538d1dff2f9a37aecbc0ef98fd17273a3affb058e734e6763a3a07a38a5fdc59"
     }
   ],
