@@ -137,6 +137,12 @@ jobs:
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: ${{ steps.scanner.outputs.version }} # zizmor: ignore[unpinned-tools] locked in dependencies.lock.json
+      # Reuse release downloads. fetch_inputs verifies each file against the updated lock.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/inputs
+          key: inputs-keycloak-amd64-${{ hashFiles('dependencies.lock.json') }}
+          restore-keys: inputs-keycloak-amd64-
       # Java library fixes come from scanning the Keycloak image the updated lock builds.
       - name: Pin fixed Keycloak libraries
         run: |
