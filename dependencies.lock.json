@@ -30,9 +30,9 @@
     "sha256": "f338490574e7ce777bb1198a7f354e27d9c0d954cb4c6e9c71a9d1fe4aef3cfc"
   },
   "keycloak": {
-    "version": "26.8.3",
-    "url": "https://github.com/keycloak/keycloak/releases/download/26.8.3/keycloak-26.8.3.tar.gz",
-    "sha256": "93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641"
+    "version": "26.8.4",
+    "url": "https://github.com/keycloak/keycloak/releases/download/26.8.4/keycloak-26.8.4.tar.gz",
+    "sha256": "2668ac3b86df262d3ee1356ab90610606d2648ef7f0cce7b718d62be52e9f9cd"
   },
   "bcfips": {
     "bc-fips": {
