@@ -12,7 +12,7 @@
   "bases": {
     "go": "docker.io/library/golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e",
     "static": "gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5",
-    "ubi": "registry.access.redhat.com/ubi9/ubi-minimal:9.9@sha256:86638b0af48c43458a1f8ea850d0847137359b95d0db1615672affd49bf4e88b",
+    "ubi": "registry.access.redhat.com/ubi9/ubi-minimal:9.9@sha256:ef035740c07083958046691de352cf88de710866187d28116e9616afb55e8215",
     "ca": "docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
     "java": "gcr.io/distroless/java21-debian13:nonroot@sha256:249e69f52732caa6fe4d316fbad209a624ca9652f9c3f61a0dfc91105bdee0e3",
     "debian": "docker.io/library/debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
